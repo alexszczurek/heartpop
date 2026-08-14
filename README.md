@@ -25,7 +25,7 @@ Copy either file into your project and tweak. The knobs that matter: squash dept
 
 ## Credit
 
-Inspired by [Emil Kowalski](https://animations.dev)'s "Meh vs Yay" like-button demo. The principles baked in here — press feedback, spring restraint, interruptibility — are from his *Animations on the Web* course.
+Inspired by [@nitishkmrk](https://x.com/nitishkmrk)'s like-button animation.
 
 ## License
 
