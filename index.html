@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>heartpop</title>
+<meta name="description" content="A like button with feel — press-tracked squash, spring pop, particle physics. SwiftUI + vanilla JS, MIT.">
+<style>
+  :root {
+    --outline: #d1d1d1;
+    --red: #fa332a;
+    --ink: #1d1d1f;
+    --muted: #86868b;
+    --hairline: #e8e8ed;
+    --code-bg: #f5f5f7;
+    --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: #fff;
+    color: var(--ink);
+    font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 64px 24px 96px;
+  }
+
+  h1 {
+    font-size: 21px;
+    font-weight: 600;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .tagline {
+    color: var(--muted);
+    font-size: 15px;
+    margin: 4px 0 0;
+  }
+
+  /* ---------- demo ---------- */
+
+  .stage {
+    display: grid;
+    place-items: center;
+    padding: 72px 0 40px;
+  }
+
+  .heart {
+    position: relative;
+    border: 0;
+    padding: 24px;
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 120ms var(--ease-out-quad);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .heart:hover { transform: scale(1.02); }
+  }
+
+  .heart svg {
+    display: block;
+    fill: transparent;
+    stroke: var(--outline);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    transition:
+      transform 120ms var(--ease-out-quad),
+      fill 150ms ease-out,
+      stroke 150ms ease-out;
+  }
+
+  .heart.pressed svg { transform: scale(0.72); }
+  .heart.pressed.liked svg { transform: scale(0.95); }
+  .heart.liked svg { fill: var(--red); stroke: var(--red); }
+
+  .burst {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .p-move, .p-fall { position: absolute; will-change: transform; }
+  .p-body { display: block; will-change: transform, opacity; }
+  .p-body.dot { border-radius: 50%; }
+  .p-body.heart-shape { line-height: 1; }
+
+  .hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 64px;
+  }
+
+  /* ---------- code ---------- */
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--hairline);
+    margin-bottom: 0;
+  }
+
+  .tab {
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+
+  .tab[aria-selected="true"] {
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+
+  .codebox {
+    position: relative;
+    background: var(--code-bg);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    margin-top: 16px;
+  }
+
+  .codebox pre {
+    margin: 0;
+    padding: 20px;
+    overflow: auto;
+    max-height: 480px;
+    font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+    tab-size: 4;
+  }
+
+  .copy {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    border: 1px solid var(--hairline);
+    background: #fff;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: transform 120ms var(--ease-out-quad);
+  }
+
+  .copy:active { transform: scale(0.97); }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 24px;
+    border-top: 1px solid var(--hairline);
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  footer a { color: var(--ink); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heart, .heart svg { transition: fill 150ms ease-out, stroke 150ms ease-out; }
+    .heart:hover { transform: none; }
+    .heart.pressed svg { transform: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>heartpop</h1>
+  <p class="tagline">A like button with feel. Squash tracks your press; release throws the pop and the confetti.</p>
+
+  <div class="stage">
+    <button class="heart" id="heart" aria-pressed="false" aria-label="Like">
+      <span class="burst" id="burst"></span>
+      <svg viewBox="0 0 24 24" width="120" height="120" aria-hidden="true">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      </svg>
+    </button>
+  </div>
+  <p class="hint">click it — or press and hold, then let go</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true" data-src="web/heart.html">Web</button>
+    <button class="tab" role="tab" aria-selected="false" data-src="swift/HeartDemo.swift">SwiftUI</button>
+  </div>
+
+  <div class="codebox">
+    <button class="copy" id="copy">Copy</button>
+    <pre id="code">Loading…</pre>
+  </div>
+
+  <footer>
+    MIT licensed — take it, ship it.<br>
+    Inspired by <a href="https://animations.dev" rel="noopener">Emil Kowalski</a>'s like-button demo.
+    Source on <a href="https://github.com/alexszczurek/heartpop" rel="noopener">GitHub</a>.
+  </footer>
+</main>
+
+<script>
+  // ---------- demo ----------
+  const heart = document.getElementById("heart");
+  const burst = document.getElementById("burst");
+  const svg = heart.querySelector("svg");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const PALETTE = ["#fa332a", "#ff5c8a", "#ff9433", "#ff5990", "#ff994d"];
+  let popAnim = null;
+
+  heart.addEventListener("pointerdown", (e) => {
+    heart.setPointerCapture(e.pointerId);
+    heart.classList.add("pressed");
+  });
+
+  heart.addEventListener("pointercancel", () => heart.classList.remove("pressed"));
+
+  heart.addEventListener("pointerup", () => {
+    heart.classList.remove("pressed");
+    const liked = heart.classList.toggle("liked");
+    heart.setAttribute("aria-pressed", liked);
+
+    if (reduceMotion.matches) return;
+    popAnim?.cancel();
+    if (!liked) return;
+
+    popAnim = svg.animate(
+      [
+        { transform: "scale(0.72)", easing: "cubic-bezier(0.19, 1, 0.22, 1)" },
+        { transform: "scale(1.28)", offset: 0.35, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" },
+        { transform: "scale(1)" }
+      ],
+      { duration: 550 }
+    );
+
+    spawnBurst();
+  });
+
+  function spawnBurst(count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle  = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const dist   = 55 + Math.random() * 40;
+      const size   = 5 + Math.random() * 5;
+      const flight = 450 + Math.random() * 250;
+      const fall   = 18 + Math.random() * 22;
+      const spin   = (Math.random() - 0.5) * 140;
+      const color  = PALETTE[(Math.random() * PALETTE.length) | 0];
+      const isHeart = Math.random() < 0.5;
+
+      const move = document.createElement("span");
+      const fallEl = document.createElement("span");
+      const body = document.createElement("span");
+      move.className = "p-move";
+      fallEl.className = "p-fall";
+      body.className = "p-body " + (isHeart ? "heart-shape" : "dot");
+
+      if (isHeart) {
+        body.textContent = "♥";
+        body.style.cssText = `color:${color};font-size:${size * 1.6}px`;
+      } else {
+        body.style.cssText = `background:${color};width:${size}px;height:${size}px`;
+      }
+
+      fallEl.appendChild(body);
+      move.appendChild(fallEl);
+      burst.appendChild(move);
+
+      const x = Math.cos(angle), y = Math.sin(angle);
+      const spawn = 24;
+
+      move.animate(
+        [
+          { transform: `translate(${x * spawn}px, ${y * spawn}px)` },
+          { transform: `translate(${x * dist}px, ${y * dist}px)` }
+        ],
+        { duration: flight, easing: "cubic-bezier(0.19, 1, 0.22, 1)", fill: "forwards" }
+      );
+
+      fallEl.animate(
+        [{ transform: "translateY(0)" }, { transform: `translateY(${fall}px)` }],
+        { duration: flight * 0.8, delay: flight * 0.3, easing: "ease-in", fill: "forwards" }
+      );
+
+      const anim = body.animate(
+        [
+          { transform: "scale(0.4) rotate(0deg)", opacity: 1 },
+          { transform: "scale(1) rotate(0deg)", opacity: 1, offset: 0.12 },
+          { transform: `scale(1) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.45 },
+          { transform: `scale(0.3) rotate(${spin}deg)`, opacity: 0 }
+        ],
+        { duration: flight + 300, easing: "linear", fill: "forwards" }
+      );
+
+      anim.finished.then(() => move.remove()).catch(() => move.remove());
+    }
+  }
+
+  // ---------- code tabs ----------
+  const codeEl = document.getElementById("code");
+  const copyBtn = document.getElementById("copy");
+  const tabs = [...document.querySelectorAll(".tab")];
+  const cache = {};
+
+  async function load(src) {
+    if (!cache[src]) {
+      try {
+        const res = await fetch(src);
+        if (!res.ok) throw new Error(res.status);
+        cache[src] = await res.text();
+      } catch {
+        cache[src] = "Couldn't load " + src + " here.\n" +
+          "Grab it from the repo instead:\n" +
+          "https://github.com/alexszczurek/heartpop/blob/main/" + src;
+      }
+    }
+    codeEl.textContent = cache[src];
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      tabs.forEach((t) => t.setAttribute("aria-selected", t === tab));
+      load(tab.dataset.src);
+    });
+  });
+
+  copyBtn.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(codeEl.textContent);
+    copyBtn.textContent = "Copied";
+    setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+  });
+
+  load("web/heart.html");
+</script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+<!doctype html>
+<!-- heartpop — a like button with feel. MIT. https://github.com/alexszczurek/heartpop -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>heartpop</title>
+<style>
+  :root {
+    --outline: #d1d1d1;
+    --red: #fa332a;
+    --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+    --ease-out-quad: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #fff;
+  }
+
+  .heart {
+    position: relative;
+    border: 0;
+    padding: 24px;              /* generous hit area */
+    background: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 120ms var(--ease-out-quad); /* hover layer */
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .heart:hover { transform: scale(1.02); }  /* 1–2% is plenty */
+  }
+
+  .heart svg {
+    display: block;
+    fill: transparent;
+    stroke: var(--outline);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    transition:
+      transform 120ms var(--ease-out-quad),   /* squash tracks the press */
+      fill 150ms ease-out,
+      stroke 150ms ease-out;
+  }
+
+  .heart.pressed svg { transform: scale(0.72); }        /* deep squash before a like */
+  .heart.pressed.liked svg { transform: scale(0.95); }  /* subtle before an unlike */
+
+  .heart.liked svg { fill: var(--red); stroke: var(--red); }
+
+  .burst {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  .p-move, .p-fall { position: absolute; will-change: transform; }
+  .p-body { display: block; will-change: transform, opacity; }
+  .p-body.dot { border-radius: 50%; }
+  .p-body.heart-shape { line-height: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .heart, .heart svg { transition: fill 150ms ease-out, stroke 150ms ease-out; }
+    .heart:hover { transform: none; }
+    .heart.pressed svg { transform: none; }
+  }
+</style>
+</head>
+<body>
+
+<button class="heart" id="heart" aria-pressed="false" aria-label="Like">
+  <span class="burst" id="burst"></span>
+  <svg viewBox="0 0 24 24" width="120" height="120" aria-hidden="true">
+    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+  </svg>
+</button>
+
+<script>
+  const heart = document.getElementById("heart");
+  const burst = document.getElementById("burst");
+  const svg = heart.querySelector("svg");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  const PALETTE = ["#fa332a", "#ff5c8a", "#ff9433", "#ff5990", "#ff994d"];
+  let popAnim = null;
+
+  heart.addEventListener("pointerdown", (e) => {
+    heart.setPointerCapture(e.pointerId);
+    heart.classList.add("pressed");        // CSS transition = interruptible squash
+  });
+
+  heart.addEventListener("pointercancel", () => heart.classList.remove("pressed"));
+
+  heart.addEventListener("pointerup", () => {
+    heart.classList.remove("pressed");
+    const liked = heart.classList.toggle("liked");
+    heart.setAttribute("aria-pressed", liked);
+
+    if (reduceMotion.matches) return;      // gentler, not zero: fill still fades
+    popAnim?.cancel();
+
+    if (!liked) return;                    // unliking is quiet — 150ms fade only
+
+    // one clean overshoot, then a single settle — no wobble
+    popAnim = svg.animate(
+      [
+        { transform: "scale(0.72)", easing: "cubic-bezier(0.19, 1, 0.22, 1)" },
+        { transform: "scale(1.28)", offset: 0.35, easing: "cubic-bezier(0.34, 1.3, 0.64, 1)" },
+        { transform: "scale(1)" }
+      ],
+      { duration: 550 }
+    );
+
+    spawnBurst();
+  });
+
+  function spawnBurst(count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle  = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+      const dist   = 55 + Math.random() * 40;
+      const size   = 5 + Math.random() * 5;
+      const flight = 450 + Math.random() * 250;   // per-particle jitter
+      const fall   = 18 + Math.random() * 22;     // gravity drift
+      const spin   = (Math.random() - 0.5) * 140;
+      const color  = PALETTE[(Math.random() * PALETTE.length) | 0];
+      const isHeart = Math.random() < 0.5;
+
+      // nested wrappers: fling / gravity / body each own one transform
+      const move = document.createElement("span");
+      const fallEl = document.createElement("span");
+      const body = document.createElement("span");
+      move.className = "p-move";
+      fallEl.className = "p-fall";
+      body.className = "p-body " + (isHeart ? "heart-shape" : "dot");
+
+      if (isHeart) {
+        body.textContent = "♥";
+        body.style.cssText = `color:${color};font-size:${size * 1.6}px`;
+      } else {
+        body.style.cssText = `background:${color};width:${size}px;height:${size}px`;
+      }
+
+      fallEl.appendChild(body);
+      move.appendChild(fallEl);
+      burst.appendChild(move);
+
+      const x = Math.cos(angle), y = Math.sin(angle);
+      const spawn = 24; // launch from the heart's rim, not its center
+
+      // momentum: strong expo fling outward
+      move.animate(
+        [
+          { transform: `translate(${x * spawn}px, ${y * spawn}px)` },
+          { transform: `translate(${x * dist}px, ${y * dist}px)` }
+        ],
+        { duration: flight, easing: "cubic-bezier(0.19, 1, 0.22, 1)", fill: "forwards" }
+      );
+
+      // gravity eases in as the fling decays — no dead stop in mid-air
+      fallEl.animate(
+        [{ transform: "translateY(0)" }, { transform: `translateY(${fall}px)` }],
+        { duration: flight * 0.8, delay: flight * 0.3, easing: "ease-in", fill: "forwards" }
+      );
+
+      // pop in from 0.4 (nothing appears from nothing), tumble, fade while still moving
+      const anim = body.animate(
+        [
+          { transform: "scale(0.4) rotate(0deg)", opacity: 1 },
+          { transform: "scale(1) rotate(0deg)", opacity: 1, offset: 0.12 },
+          { transform: `scale(1) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.45 },
+          { transform: `scale(0.3) rotate(${spin}deg)`, opacity: 0 }
+        ],
+        { duration: flight + 300, easing: "linear", fill: "forwards" }
+      );
+
+      anim.finished.then(() => move.remove()).catch(() => move.remove());
+    }
+  }
+</script>
+
+</body>
+</html>
