@@ -18,7 +18,8 @@ A like button with feel — press-tracked squash, one-overshoot spring pop, and 
 
 | Version | File | Run |
 | --- | --- | --- |
-| Web | [`web/heart.html`](web/heart.html) | Open it in a browser — single self-contained file |
+| Web | [`web/heart.html`](web/heart.html) | Open it in a browser — single self-contained file, zero dependencies |
+| React | [`react/HeartPop.tsx`](react/HeartPop.tsx) | `npm i motion`, drop the file in, `<HeartPop />` |
 | SwiftUI (macOS) | [`swift/HeartDemo.swift`](swift/HeartDemo.swift) | `swift HeartDemo.swift` |
 
 Copy either file into your project and tweak. The knobs that matter: squash depth (`0.72`), overshoot (`1.28`), particle count (`14`), flight distance (`55–95`), and flight-time jitter (`0.45–0.7s`).
