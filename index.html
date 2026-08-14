@@ -160,7 +160,16 @@
     font-size: 12.5px;
     line-height: 1.55;
     tab-size: 4;
+    color: #3a3a3c;              /* base slightly softer than ink so tokens read */
   }
+
+  /* muted token palette — low saturation so the code, not the colors, leads */
+  .tok-c { color: #98989d; }     /* comments recede */
+  .tok-s { color: #b3402f; }     /* strings — muted heart-red */
+  .tok-n { color: #a05a00; }     /* numbers */
+  .tok-k { color: #5856d6; }     /* keywords */
+  .tok-t { color: #2f7477; }     /* types */
+  .tok-f { color: #275fbf; }     /* function calls */
 
   .copy {
     position: absolute;
@@ -343,6 +352,37 @@
   const tabs = [...document.querySelectorAll(".tab")];
   const cache = {};
 
+  // ---------- tiny highlighter (zero deps) ----------
+  const KEYWORDS = new Set((
+    "import export from const let var function return if else for while switch case " +
+    "break continue new await async typeof instanceof class extends super this default " +
+    "type interface true false null undefined " +
+    "struct func private public internal static some guard extension init self nil in " +
+    "mutating enum protocol where defer do try catch throw throws"
+  ).split(" "));
+
+  function highlight(src) {
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const re = /(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|(@\w+)|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)/g;
+    let out = "", last = 0, m;
+    while ((m = re.exec(src))) {
+      out += esc(src.slice(last, m.index));
+      const [full, block, line, str, at, num, word] = m;
+      if (block || line) out += `<span class="tok-c">${esc(full)}</span>`;
+      else if (str)      out += `<span class="tok-s">${esc(full)}</span>`;
+      else if (at)       out += `<span class="tok-k">${esc(full)}</span>`;
+      else if (num)      out += `<span class="tok-n">${esc(full)}</span>`;
+      else if (word) {
+        if (KEYWORDS.has(word))          out += `<span class="tok-k">${word}</span>`;
+        else if (/^[A-Z]/.test(word))    out += `<span class="tok-t">${word}</span>`;
+        else if (src[re.lastIndex] === "(") out += `<span class="tok-f">${word}</span>`;
+        else out += word;
+      }
+      last = re.lastIndex;
+    }
+    return out + esc(src.slice(last));
+  }
+
   async function load(src) {
     if (!cache[src]) {
       try {
@@ -355,7 +395,7 @@
           "https://github.com/alexszczurek/heartpop/blob/main/" + src;
       }
     }
-    codeEl.textContent = cache[src];
+    codeEl.innerHTML = highlight(cache[src]);
   }
 
   tabs.forEach((tab) => {
